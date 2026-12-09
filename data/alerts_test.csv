@@ -1,0 +1,2 @@
+drug,batch,manufacturer,alert_month,alert_type,source
+TEST Dolo-650,DOBS4590,Micro Labs Limited,2026-11,SYNTHETIC TEST ROW - not a real alert,made up for demo

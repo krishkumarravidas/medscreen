@@ -1,0 +1,6 @@
+easyocr
+opencv-python
+pandas
+rapidfuzz
+ollama
+streamlit

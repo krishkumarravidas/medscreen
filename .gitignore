@@ -1,0 +1,5 @@
+venv/
+__pycache__/
+*.pyc
+incoming.jpg
+last_crop.jpg
