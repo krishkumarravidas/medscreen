@@ -2,5 +2,8 @@ easyocr
 opencv-python
 pandas
 rapidfuzz
-ollama
 streamlit
+openai-agents
+python-dotenv
+chromadb
+pypdf

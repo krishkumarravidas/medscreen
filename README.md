@@ -1,24 +1,66 @@
 # MedScreen
 
-Preliminary medicine-strip screening. Photograph the stamped batch/expiry area of a strip and the app reads it, checks it, and explains the result. It never claims a medicine is genuine or fake.
+Preliminary medicine-strip screening. Photograph the stamped batch/expiry area of a strip and the app
+reads it, checks it against official CDSCO drug alerts, and explains the result. It never claims a
+medicine is genuine or fake.
+
+Everything runs locally (Qwen3 in Ollama). The only outside service is Exa web search, through MCP.
 
 ## How it works
-1. `pipeline.py` reads batch number and expiry with EasyOCR (several crops/zooms, needs 2 agreeing reads).
-2. `tools.py` identifies the medicine (fuzzy match against `data/medicines.csv`), checks expiry, and checks the batch against `data/alerts.csv`.
-3. `agent.py` lets a local LLM (Qwen3 via Ollama) call these tools. Fixed code rules decide the verdict (`SUSPICIOUS`, `NO FLAGS FOUND`, `UNCONFIRMED READ`, `CANNOT_ASSESS`); the LLM only explains it.
-4. `app.py` is the Streamlit UI (camera or upload).
+- **Multi-agent:** an Orchestrator agent calls a Reader agent (OCR + medicine name), plain check tools,
+  a RAG search over CDSCO alert PDFs, and a Researcher agent (Exa web search via MCP).
+  An Explainer agent writes the message for the user.
+- **Fixed code rules decide the verdict**, never the AI: `SUSPICIOUS`, `NO FLAGS FOUND`,
+  `UNCONFIRMED READ`, `CANNOT_ASSESS`, `NOT A MEDICINE STRIP`.
+- **Guardrails:** photo check (input), safe wording (output), trusted-site filter (web), and a RAG
+  check (an alert only counts if its row names the medicine).
+- **RAG:** 52 official CDSCO NSQ/spurious alert PDFs (2024 – June 2025), one chunk per alert row,
+  embedded with `nomic-embed-text` into Chroma.
 
-## Run
+Full explanation, with a folder map: [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md)
+
+## Folders
+| Folder | What is in it |
+|---|---|
+| `app.py`, `screen.py` | Streamlit page, and the same screening from the command line |
+| `core/` | OCR, checks and verdict rules (no AI) |
+| `ai_agents/` | the tools, the four agents, the orchestrator |
+| `guardrails/` | one file per guardrail |
+| `rag/` | download alert PDFs, build the vector DB, retrieval |
+| `mcp_servers/` | Exa MCP connection |
+| `data_prep/` | builds `data/medicines.csv` from the Kaggle Indian Medicine dataset |
+| `dev_tools/` | run without AI, check the install |
+
+## Setup
 ```
 pip install -r requirements.txt
 ollama pull qwen3
-streamlit run app.py          # web app
-python run_all.py strip1.jpg  # command line, no LLM
+ollama pull nomic-embed-text
 ```
-Tick "Use synthetic TEST alert list" in the app to demo a flagged result.
+Create a `.env` file (never commit it):
+```
+MODEL_NAME=qwen3
+OLLAMA_URL=http://localhost:11434/v1
+EXA_API_KEY=your-exa-key
+```
+Build the alert database once (the PDFs and the database are not in git):
+```
+python -m rag.download_alerts
+python -m rag.ingest
+```
+
+## Run
+```
+streamlit run app.py                                         # web app
+python screen.py samples/strip1.jpg                          # command line, full agents
+python screen.py samples/strip1.jpg data/alerts_test.csv     # demo a flagged result
+python -m dev_tools.run_without_ai samples/strip1.jpg        # no LLM
+```
+Run every command from this folder. A full scan takes about 2–3 minutes on a local GPU.
 
 ## Known gaps
-- `data/alerts.csv` is empty (headers only); add real regulator alerts.
-- `data/medicines.csv` has one row; `build_reference.py` can build a bigger list from a Kaggle dataset (set `SRC` first).
-- Checks batch and expiry only; it cannot detect fakes with valid-looking batch numbers.
-- Preliminary screen only: confirm with a pharmacist or lab.
+- CDSCO alert PDFs stop at June 2025; newer alerts are only in CDSCO's online portal, not read yet.
+- `data/alerts.csv` is for hand-added alerts and is empty; real alerts come from the RAG documents.
+- `data/medicines.csv` comes from a Kaggle dataset of unverified origin – used to identify names only.
+- Checks batch, expiry and official alerts only; it cannot detect a well-made fake with a valid batch.
+- Preliminary screen only: confirm with a pharmacist or a drug-testing lab.

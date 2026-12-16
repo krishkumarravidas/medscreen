@@ -1,5 +1,9 @@
 venv/
 __pycache__/
-*.pyc
+.env
 incoming.jpg
 last_crop.jpg
+*.zip
+data/chroma/
+data/alert_docs/*.pdf
+*.pyc
