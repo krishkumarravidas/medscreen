@@ -59,15 +59,18 @@ function lcs(a, b) {
   }
   return dp[b.length];
 }
-function partialRatio(a, b) {
+// Like rapidfuzz's partial_ratio, the windows include the ones that hang off either end of the
+// longer string, so "TEST Dolo-650" vs "Paracetamol 650" scores 60.9 in both apps, not 53.8.
+function partialRatio(a, b, swapped = false) {
   a = a.toLowerCase(); b = b.toLowerCase();
   const [s, l] = a.length <= b.length ? [a, b] : [b, a];
-  if (!s.length) return 0;
+  if (!s.length) return l.length ? 0 : 100;
+  const n = s.length, ratio = (w) => (200 * lcs(s, w)) / (n + w.length);
   let best = 0;
-  for (let i = 0; i <= l.length - s.length; i++) {
-    best = Math.max(best, (200 * lcs(s, l.slice(i, i + s.length))) / (2 * s.length));
-    if (best === 100) break;
-  }
+  for (let i = 1; i < n && best < 100; i++) best = Math.max(best, ratio(l.slice(0, i)));
+  for (let i = 0; i <= l.length - n && best < 100; i++) best = Math.max(best, ratio(l.slice(i, i + n)));
+  for (let i = l.length - n + 1; i < l.length && best < 100; i++) best = Math.max(best, ratio(l.slice(i)));
+  if (a.length === b.length && !swapped) best = Math.max(best, partialRatio(b, a, true));
   return best;
 }
 
@@ -363,8 +366,20 @@ async function handleImage(src, alt, revoke) {
   const img = $("#preview-img");
   img.alt = alt;
   $("#preview-cap").textContent = alt;
+  const photoErr = $("#photo-err");
+  photoErr.hidden = true;
+  try {
+    await new Promise((res, rej) => { img.onload = res; img.onerror = rej; img.src = src; });
+  } catch {
+    if (revoke) URL.revokeObjectURL(src);
+    img.removeAttribute("src");
+    $("#preview").hidden = true;
+    photoErr.textContent = "That file could not be opened as an image. Choose a JPG or PNG photo. " +
+      "iPhone HEIC photos may not open in this browser: use Open the camera instead.";
+    photoErr.hidden = false;
+    return;
+  }
   $("#preview").hidden = false;
-  await new Promise((res, rej) => { img.onload = res; img.onerror = () => rej(new Error("That file could not be opened as an image.")); img.src = src; });
 
   const prog = $("#ocr-progress"), bar = $("#ocr-bar"), lbl = $("#ocr-label");
   prog.hidden = false; bar.value = 0;
