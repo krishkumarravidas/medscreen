@@ -58,6 +58,17 @@ python -m dev_tools.run_without_ai samples/strip1.jpg        # no LLM
 ```
 Run every command from this folder. A full scan takes about 2–3 minutes on a local GPU.
 
+## Website (GitHub Pages)
+`site/` is a static version that runs entirely in the browser: Tesseract OCR reads the photo on the
+device (it isolates the violet inkjet stamp by colour first), and the same expiry and verdict rules as
+`core/checks.py` give the result. It checks the hand-added or test alert list and links the 52 CDSCO
+alert PDFs; it has no AI agents, RAG search or web search. `.github/workflows/pages.yml` deploys it on
+every push to `main` (Settings → Pages → Source must be set to **GitHub Actions**).
+```
+python site/build_data.py                                    # copy data/ and the sample into site/
+python -m http.server -d site 8000                           # preview at http://localhost:8000
+```
+
 ## Known gaps
 - CDSCO alert PDFs stop at June 2025; newer alerts are only in CDSCO's online portal, not read yet.
 - `data/alerts.csv` is for hand-added alerts and is empty; real alerts come from the RAG documents.
