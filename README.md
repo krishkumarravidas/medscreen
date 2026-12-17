@@ -4,6 +4,9 @@ Preliminary medicine-strip screening. Photograph the stamped batch/expiry area o
 reads it, checks it against official CDSCO drug alerts, and explains the result. It never claims a
 medicine is genuine or fake.
 
+**Try it in your browser:** https://krishkumarravidas.github.io/medscreen/ (a lighter version,
+see [Website](#website-github-pages) below)
+
 Everything runs locally (Qwen3 in Ollama). The only outside service is Exa web search, through MCP.
 
 ## How it works
@@ -59,6 +62,8 @@ python -m dev_tools.run_without_ai samples/strip1.jpg        # no LLM
 Run every command from this folder. A full scan takes about 2–3 minutes on a local GPU.
 
 ## Website (GitHub Pages)
+Live at **https://krishkumarravidas.github.io/medscreen/**
+
 `site/` is a static version that runs entirely in the browser: Tesseract OCR reads the photo on the
 device (it isolates the violet inkjet stamp by colour first), and the same expiry and verdict rules as
 `core/checks.py` give the result. It checks the hand-added or test alert list and links the 52 CDSCO
