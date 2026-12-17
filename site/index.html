@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MedScreen: read the stamp on a medicine strip</title>
+  <meta name="description" content="Check the batch number and expiry stamped on an Indian medicine strip against drug alerts. Runs in your browser; your photo stays on your device.">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#e7e9ee" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#1b1d24" media="(prefers-color-scheme: dark)">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='2' y='6' width='28' height='20' rx='5' fill='%23c9ced8'/%3E%3Ccircle cx='11' cy='16' r='5' fill='%23fff'/%3E%3Ccircle cx='21' cy='16' r='5' fill='%23fff'/%3E%3Cpath d='M18 16h6' stroke='%232f2ab8' stroke-width='2.5'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,800;1,9..144,500&family=IBM+Plex+Mono:wght@500;700&display=swap">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to the screening form</a>
+
+  <header class="masthead">
+    <p class="wordmark" aria-label="MedScreen">Med<span>Screen</span></p>
+    <nav aria-label="Sections">
+      <ul>
+        <li><a href="#check">Check a strip</a></li>
+        <li><a href="#journey">How it works</a></li>
+        <li><a href="#verdicts">Verdicts</a></li>
+        <li><a href="#archive">Alert archive</a></li>
+      </ul>
+    </nav>
+  </header>
+
+  <main id="main" tabindex="-1">
+    <section class="intro" aria-labelledby="intro-title">
+      <div class="intro-text">
+      <p class="eyebrow">Preliminary screen for medicine strips</p>
+      <h1 id="intro-title">Read the stamp.<br> <em>Check the alerts.</em><br> Never guess.</h1>
+      <p class="lede">The faint violet print on the back of a strip, the batch number and the expiry date, is the
+        one thing a regulator's alert can be matched against. MedScreen reads it, checks it, and tells you
+        plainly what it found. It never says a medicine is genuine or fake.</p>
+      </div>
+      <div class="hero-strip" aria-hidden="true">
+        <div class="hs-pockets"><span></span><span></span><span></span><span></span><span></span><span></span></div>
+        <div class="hs-stamp">
+          <span>B.No.DOBS4590</span>
+          <span>MFG.SEP.2026</span>
+          <span>EXP.AUG.2030</span>
+        </div>
+        <div class="hs-scan"></div>
+        <div class="hs-tag">read&nbsp;✓</div>
+      </div>
+    </section>
+
+    <!-- ===================== THE STRIP: the form looks like the foil back of a strip ===================== -->
+    <section id="check" class="check" aria-labelledby="check-title">
+      <h2 id="check-title" class="section-title"><span class="num" aria-hidden="true">01</span> Check a strip</h2>
+
+      <div class="check-grid">
+        <div class="photo-side">
+          <h3>Read it from a photo</h3>
+          <p class="hint">Photograph the side where <span class="mono">B.No</span> and <span class="mono">EXP</span> are
+            printed, close and sharp. The photo is read <strong>on this device</strong> and is never uploaded.</p>
+
+          <input id="photo" class="visually-hidden-input" type="file" accept="image/*" aria-describedby="photo-hint">
+          <label class="dropzone" for="photo" id="dropzone">
+            <span class="dz-art" aria-hidden="true">
+              <span class="cell"></span><span class="cell"></span><span class="cell"></span>
+            </span>
+            <span class="dz-text"><strong>Choose or take a photo</strong>
+              <span>or drop an image here</span></span>
+          </label>
+          <p id="photo-hint" class="hint small">JPG or PNG. On a phone this offers your camera.</p>
+
+          <button type="button" class="btn ghost" id="use-sample">Try the sample strip (Dolo-650)</button>
+
+          <figure class="preview" id="preview" hidden>
+            <img id="preview-img" alt="">
+            <figcaption id="preview-cap">Your photo</figcaption>
+          </figure>
+
+          <div class="progress" id="ocr-progress" hidden>
+            <label for="ocr-bar" id="ocr-label">Reading the stamp…</label>
+            <progress id="ocr-bar" max="100" value="0"></progress>
+          </div>
+        </div>
+
+        <form class="foil" id="strip-form" novalidate aria-describedby="foil-note">
+          <div class="foil-head" aria-hidden="true">
+            <span>Mfd. by ·</span><span>Store below 30°C ·</span><span>Keep out of reach of children</span>
+          </div>
+          <h3 class="foil-title">…or type what is stamped</h3>
+          <p id="foil-note" class="hint">These boxes fill in by themselves after a photo is read. Correct anything the reader got wrong.</p>
+
+          <div class="stamp-line">
+            <label for="batch" class="stamp-key">B.No.</label>
+            <input id="batch" name="batch" class="stamp-input" autocomplete="off" autocapitalize="characters"
+                   spellcheck="false" inputmode="text" aria-describedby="batch-help batch-err">
+          </div>
+          <p id="batch-help" class="field-help">Letters and digits, at least 5. A letter O and a zero count as the same.</p>
+          <p id="batch-err" class="field-err" hidden></p>
+
+          <fieldset class="stamp-line">
+            <legend class="stamp-key">EXP.</legend>
+            <label for="exp-month" class="visually-hidden">Expiry month</label>
+            <select id="exp-month" class="stamp-input short" aria-describedby="exp-err">
+              <option value="">MON</option>
+              <option>JAN</option><option>FEB</option><option>MAR</option><option>APR</option>
+              <option>MAY</option><option>JUN</option><option>JUL</option><option>AUG</option>
+              <option>SEP</option><option>OCT</option><option>NOV</option><option>DEC</option>
+            </select>
+            <span class="stamp-dot" aria-hidden="true">.</span>
+            <label for="exp-year" class="visually-hidden">Expiry year, four digits</label>
+            <input id="exp-year" class="stamp-input year" inputmode="numeric" maxlength="4"
+                   autocomplete="off" aria-describedby="exp-err">
+          </fieldset>
+          <p id="exp-err" class="field-err" hidden></p>
+
+          <div class="stamp-line soft">
+            <label for="drug" class="stamp-key small">Medicine <span class="opt">(optional)</span></label>
+            <input id="drug" name="drug" class="stamp-input soft" autocomplete="off" placeholder="e.g. Dolo-650">
+          </div>
+
+          <div class="toggle">
+            <input type="checkbox" id="test-list" aria-describedby="test-help">
+            <label for="test-list">Use the synthetic <em>test</em> alert list</label>
+            <p id="test-help" class="field-help">For demos only. It contains one made-up alert, for batch DOBS4590, so you can see a flagged result.</p>
+          </div>
+
+          <button type="submit" class="btn stamp-btn" id="run">Screen this strip</button>
+        </form>
+      </div>
+
+      <!-- Result: announced politely; focus moves to its heading -->
+      <div id="result-region" aria-live="polite">
+        <article class="label-card" id="result" hidden aria-labelledby="result-title">
+          <div class="rx" aria-hidden="true">℞</div>
+          <header>
+            <p class="label-meta">Screening result · <span id="result-time"></span></p>
+            <h3 id="result-title" tabindex="-1">Verdict: <span id="verdict-text"></span></h3>
+          </header>
+          <div class="stamp" id="stamp" aria-hidden="true"><span class="stamp-icon" id="stamp-icon"></span><span id="stamp-word"></span></div>
+          <dl class="read-values" id="read-values"></dl>
+          <h4>Why</h4>
+          <ul id="reasons" class="reasons"></ul>
+          <p class="next" id="next-step"></p>
+          <details id="trace-box" hidden>
+            <summary>What the reader tried</summary>
+            <ol id="trace" class="trace"></ol>
+          </details>
+          <p class="fine">Preliminary screening only. It cannot confirm a medicine is genuine. Ask a pharmacist, or report a
+            suspect medicine to your State Drug Controller or CDSCO.</p>
+        </article>
+      </div>
+    </section>
+
+    <!-- ===================== HOW IT WORKS: a blister strip, one pocket per step ===================== -->
+    <section id="journey" class="journey" aria-labelledby="journey-title">
+      <h2 id="journey-title" class="section-title"><span class="num" aria-hidden="true">02</span> How a scan travels</h2>
+      <p class="section-lede">Each step is a pocket in the strip. Code decides the verdict; the AI only reads, searches and explains.</p>
+      <ol class="blister">
+        <li><span class="pocket-num" aria-hidden="true">1</span><h3>Photo check</h3><p>Is the picture big enough, sharp enough and readable? If not, stop here and say so.</p></li>
+        <li><span class="pocket-num" aria-hidden="true">2</span><h3>Read the stamp</h3><p>OCR reads the photo several ways: crop, enlarge, greyscale. A value counts as confirmed only when two reads agree.</p></li>
+        <li><span class="pocket-num" aria-hidden="true">3</span><h3>Name the medicine</h3><p>Words on the strip are fuzzy-matched against about 200,000 known Indian medicine names.</p></li>
+        <li><span class="pocket-num" aria-hidden="true">4</span><h3>Check expiry</h3><p>A strip stamped <span class="mono">EXP AUG 2030</span> is valid to the last day of August 2030.</p></li>
+        <li><span class="pocket-num" aria-hidden="true">5</span><h3>Search alerts</h3><p>The batch is looked up in 52 official CDSCO NSQ and spurious-drug alert PDFs. A row only counts if it also names this medicine.</p></li>
+        <li><span class="pocket-num" aria-hidden="true">6</span><h3>Explain</h3><p>Fixed rules give the verdict. A writer agent explains it, and a guardrail rejects words like “genuine”, “fake” or “safe”.</p></li>
+      </ol>
+
+      <div class="two-modes">
+        <div>
+          <h3>On this website</h3>
+          <ul class="ticks">
+            <li>Reads the photo in your browser (Tesseract OCR), with the same two-reads-agree rule</li>
+            <li>Same expiry rule and same verdict rules as the app</li>
+            <li>Checks the hand-added alert list, or the synthetic test list</li>
+            <li>Links all 52 CDSCO alert documents so you can look yourself</li>
+          </ul>
+        </div>
+        <div>
+          <h3>In the full app <span class="mono small">(runs on your own PC)</span></h3>
+          <ul class="ticks">
+            <li>Four agents on a local Qwen3 model in Ollama</li>
+            <li>Searches inside the CDSCO PDFs (a RAG vector database)</li>
+            <li>Web search through Exa, limited to trusted sites</li>
+            <li>Names the medicine from the photo</li>
+          </ul>
+          <p class="small">Run it with <code>streamlit run app.py</code>; see the
+            <a href="https://github.com/krishkumarravidas/medscreen#setup">setup steps in the repository</a>.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== VERDICTS ===================== -->
+    <section id="verdicts" class="verdicts" aria-labelledby="verdicts-title">
+      <h2 id="verdicts-title" class="section-title"><span class="num" aria-hidden="true">03</span> The five verdicts</h2>
+      <p class="section-lede">There is no “safe” and no “genuine”. A strip with no flags can still be a good fake with a real batch number.</p>
+      <dl class="verdict-list">
+        <div class="v v-sus"><dt><span class="v-icon" aria-hidden="true">▲</span> Suspicious</dt><dd>The batch matches an alert for this medicine, or the strip is past its expiry. Do not take it; show it to a pharmacist.</dd></div>
+        <div class="v v-ok"><dt><span class="v-icon" aria-hidden="true">●</span> No flags found</dt><dd>Not expired and not in the alert list checked. This is not a guarantee.</dd></div>
+        <div class="v v-unc"><dt><span class="v-icon" aria-hidden="true">◐</span> Unconfirmed read</dt><dd>Only one read supports the batch or the expiry. Check the values by eye.</dd></div>
+        <div class="v v-cant"><dt><span class="v-icon" aria-hidden="true">■</span> Cannot assess</dt><dd>The batch or the expiry could not be read. Retake the photo, or type them in.</dd></div>
+        <div class="v v-not"><dt><span class="v-icon" aria-hidden="true">✕</span> Not a medicine strip</dt><dd>No batch, expiry, B.No or EXP label was found at all.</dd></div>
+      </dl>
+    </section>
+
+    <!-- ===================== ARCHIVE ===================== -->
+    <section id="archive" class="archive" aria-labelledby="archive-title">
+      <h2 id="archive-title" class="section-title"><span class="num" aria-hidden="true">04</span> CDSCO alert archive</h2>
+      <p class="section-lede">The 52 official alert documents the full app searches, from the Central Drugs Standard Control
+        Organisation. They cover 2024 to June 2025; newer alerts are on the CDSCO portal.</p>
+      <div class="archive-tools">
+        <label for="archive-filter">Filter documents</label>
+        <input id="archive-filter" type="search" placeholder="e.g. spurious, March 2025, state" aria-describedby="archive-count">
+        <p id="archive-count" class="small" aria-live="polite"></p>
+      </div>
+      <ul id="archive-list" class="archive-list"></ul>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <p class="foot-stamp mono" aria-hidden="true">B.No. MEDSCRN · EXP. NEVER</p>
+    <p>MedScreen is a student prototype and a preliminary screen only. It is not medical advice and it cannot tell a
+      genuine medicine from a fake. If something looks wrong, stop and ask a pharmacist.</p>
+    <p><a href="https://github.com/krishkumarravidas/medscreen">Source code on GitHub</a> ·
+      <a href="https://github.com/krishkumarravidas/medscreen/blob/main/docs/HOW_IT_WORKS.md">Full technical write-up</a></p>
+  </footer>
+
+  <script src="app.js" type="module"></script>
+</body>
+</html>

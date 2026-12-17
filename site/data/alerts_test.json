@@ -1,0 +1,10 @@
+[
+ {
+  "drug": "TEST Dolo-650",
+  "batch": "DOBS4590",
+  "manufacturer": "Micro Labs Limited",
+  "alert_month": "2026-11",
+  "alert_type": "SYNTHETIC TEST ROW - not a real alert",
+  "source": "made up for demo"
+ }
+]
