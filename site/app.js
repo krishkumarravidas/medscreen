@@ -368,7 +368,7 @@ async function handleImage(src, alt, revoke) {
 
   const prog = $("#ocr-progress"), bar = $("#ocr-bar"), lbl = $("#ocr-label");
   prog.hidden = false; bar.value = 0;
-  runBtn.disabled = sampleBtn.disabled = input.disabled = true;
+  runBtn.disabled = sampleBtn.disabled = input.disabled = camBtn.disabled = true;
   runBtn.setAttribute("aria-busy", "true");
   let step = 0, total = 5;
   progressHook.fn = (p) => { bar.value = Math.round(((step + p) / total) * 100); };
@@ -394,7 +394,7 @@ async function handleImage(src, alt, revoke) {
     lbl.textContent = err.message || "Reading failed. Type the values in instead.";
   } finally {
     progressHook.fn = null;
-    runBtn.disabled = sampleBtn.disabled = input.disabled = false;
+    runBtn.disabled = sampleBtn.disabled = input.disabled = camBtn.disabled = false;
     runBtn.removeAttribute("aria-busy");
     if (revoke) URL.revokeObjectURL(src);
   }
@@ -404,6 +404,88 @@ input.addEventListener("change", () => {
   const file = input.files && input.files[0];
   if (file) handleImage(URL.createObjectURL(file), `Your photo: ${file.name}`, true);
   input.value = "";
+});
+
+/* ---------- live camera (getUserMedia), with the phone's camera app as a fallback ---------- */
+
+const camBtn = $("#open-camera"), dlg = $("#camera-dialog"), video = $("#camera-video");
+const capture = $("#photo-capture"), camStatus = $("#camera-status"), flipBtn = $("#camera-flip");
+let stream = null, facing = "environment";
+
+function stopStream() {
+  if (stream) stream.getTracks().forEach((t) => t.stop());
+  stream = null; video.srcObject = null;
+}
+
+function cameraFailed(msg) {
+  $("#camera-msg").textContent = msg;
+  $("#camera-help").hidden = false;
+  capture.focus();                       // its label shows the focus ring
+}
+
+async function startStream() {
+  stopStream();
+  stream = await navigator.mediaDevices.getUserMedia({
+    video: { facingMode: { ideal: facing }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false,
+  });
+  video.srcObject = stream;
+  await video.play().catch(() => {});
+}
+
+camBtn.addEventListener("click", async () => {
+  $("#camera-help").hidden = true;
+  if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
+    cameraFailed("This browser can't show a live camera here.");
+    return;
+  }
+  camBtn.disabled = true;
+  camStatus.textContent = "Starting the camera…";
+  try {
+    await startStream();
+    dlg.showModal();
+    camStatus.textContent = "";
+    $("#camera-shoot").focus();
+    const cams = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === "videoinput");
+    flipBtn.hidden = cams.length < 2;
+  } catch (err) {
+    stopStream();
+    cameraFailed({
+      NotAllowedError: "Camera permission is blocked. Allow the camera for this site in your browser's settings (the icon next to the address), then try again.",
+      SecurityError: "Camera permission is blocked. Allow the camera for this site in your browser's settings, then try again.",
+      NotFoundError: "No camera was found on this device.",
+      OverconstrainedError: "No camera was found on this device.",
+      NotReadableError: "The camera is being used by another app. Close that app, then try again.",
+      AbortError: "The camera could not start. Try again.",
+    }[err.name] || "The camera could not start.");
+  } finally {
+    camBtn.disabled = false;
+  }
+});
+
+flipBtn.addEventListener("click", async () => {
+  facing = facing === "environment" ? "user" : "environment";
+  try { await startStream(); camStatus.textContent = facing === "user" ? "Front camera" : "Back camera"; }
+  catch { camStatus.textContent = "Could not switch camera."; }
+});
+
+$("#camera-shoot").addEventListener("click", () => {
+  if (!video.videoWidth) { camStatus.textContent = "The camera is not ready yet. Try again in a moment."; return; }
+  const c = document.createElement("canvas");
+  c.width = video.videoWidth; c.height = video.videoHeight;
+  c.getContext("2d").drawImage(video, 0, 0);
+  dlg.close();
+  c.toBlob((blob) => {
+    if (blob) handleImage(URL.createObjectURL(blob), "Your photo from the camera", true);
+  }, "image/jpeg", 0.95);
+});
+
+$("#camera-cancel").addEventListener("click", () => dlg.close());
+dlg.addEventListener("close", () => { stopStream(); camStatus.textContent = ""; camBtn.focus(); });
+
+capture.addEventListener("change", () => {
+  const file = capture.files && capture.files[0];
+  if (file) { $("#camera-help").hidden = true; handleImage(URL.createObjectURL(file), "Your photo from the camera", true); }
+  capture.value = "";
 });
 
 sampleBtn.addEventListener("click", () => {
