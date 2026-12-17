@@ -65,12 +65,22 @@
             <span class="dz-art" aria-hidden="true">
               <span class="cell"></span><span class="cell"></span><span class="cell"></span>
             </span>
-            <span class="dz-text"><strong>Choose or take a photo</strong>
+            <span class="dz-text"><strong>Choose a photo</strong>
               <span>or drop an image here</span></span>
           </label>
-          <p id="photo-hint" class="hint small">JPG or PNG. On a phone this offers your camera.</p>
+          <p id="photo-hint" class="hint small">JPG or PNG from your files or gallery.</p>
 
-          <button type="button" class="btn ghost" id="use-sample">Try the sample strip (Dolo-650)</button>
+          <div class="photo-actions">
+            <button type="button" class="btn" id="open-camera">
+              <span aria-hidden="true">◉</span> Open the camera
+            </button>
+            <button type="button" class="btn ghost" id="use-sample">Try the sample strip (Dolo-650)</button>
+          </div>
+          <div id="camera-help" class="camera-help" hidden>
+            <p id="camera-msg" role="alert"></p>
+            <input id="photo-capture" class="visually-hidden-input" type="file" accept="image/*" capture="environment">
+            <label for="photo-capture" class="btn ghost small-btn">Use the phone's camera app instead</label>
+          </div>
 
           <figure class="preview" id="preview" hidden>
             <img id="preview-img" alt="">
@@ -215,6 +225,21 @@
       <ul id="archive-list" class="archive-list"></ul>
     </section>
   </main>
+
+  <dialog id="camera-dialog" class="camera-dialog" aria-labelledby="camera-title" aria-describedby="camera-tip">
+    <h2 id="camera-title">Photograph the stamp</h2>
+    <p id="camera-tip">Fit the B.No and EXP lines inside the frame. Hold steady, in good light, without glare.</p>
+    <div class="camera-view">
+      <video id="camera-video" autoplay playsinline muted aria-label="Live camera preview"></video>
+      <div class="camera-frame" aria-hidden="true"><span>B.No · MFG · EXP</span></div>
+    </div>
+    <p id="camera-status" class="small" role="status"></p>
+    <div class="camera-actions">
+      <button type="button" class="btn stamp-btn" id="camera-shoot">Take photo</button>
+      <button type="button" class="btn ghost" id="camera-flip" hidden>Switch camera</button>
+      <button type="button" class="btn ghost" id="camera-cancel">Cancel</button>
+    </div>
+  </dialog>
 
   <footer class="foot">
     <p class="foot-stamp mono" aria-hidden="true">B.No. MEDSCRN · EXP. NEVER</p>
