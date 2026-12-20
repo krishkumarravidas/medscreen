@@ -300,20 +300,26 @@ form.addEventListener("submit", async (ev) => {
 
   await ready;
   const fromPhoto = lastRead && lastRead.batch && normBatch(lastRead.batch) === normBatch(batch);
+  // Website-only rule for typed input: almost every batch number has a digit, so one without
+  // any is more likely a typo or a test than a real batch. Photo reads keep core/ rules.
+  const typo = !fromPhoto && !/\d/.test(batch);
   showResult({
-    batch, expiry: [mon, year], drug: f.drug.value.trim() || null,
-    confirmed: fromPhoto ? lastRead.bVotes >= 2 && lastRead.eVotes >= 2 : true,
+    batch, expiry: [mon, year], drug: f.drug.value.trim() || null, typo,
+    confirmed: fromPhoto ? lastRead.bVotes >= 2 && lastRead.eVotes >= 2 : !typo,
     source: fromPhoto ? `photo (${lastRead.bVotes} and ${lastRead.eVotes} agreeing reads)` : "typed by you",
     trace: fromPhoto ? lastRead.trace : null,
   });
 });
 
-function showResult({ batch, expiry, drug, confirmed, source, trace, labelsFound = true }) {
+function showResult({ batch, expiry, drug, confirmed, source, trace, labelsFound = true, typo = false }) {
   const useTest = f.test.checked;
   const list = useTest ? data.test : data.alerts;
   const expiryInfo = expiry ? checkExpiry(expiry) : null;
   const hits = batch ? checkAlerts(batch, drug, list) : [];
   const [label, reasons] = verdict({ batch, expiry, expiryInfo, hits, confirmed, drug, labelsFound });
+  const TYPO = `“${batch}” has no digits, which is unusual for a batch number. Check that you typed it exactly as printed after B.No.`;
+  if (typo && label === "UNCONFIRMED READ") reasons[0] = TYPO;    // replaces "only one read" (nothing was read)
+  else if (typo) reasons.push(TYPO);
 
   if (!useTest && batch && expiry) {
     reasons.push(`This page checked the hand-added alert list (${data.alerts.length ? data.alerts.length + " entries" : "empty for now"}). ` +
@@ -342,7 +348,9 @@ function showResult({ batch, expiry, drug, confirmed, source, trace, labelsFound
   $("#next-step").textContent = {
     "SUSPICIOUS": "Do not take this medicine. Show the strip to a pharmacist.",
     "NO FLAGS FOUND": "No warning signs in what was checked. If anything about the strip looks odd, ask a pharmacist.",
-    "UNCONFIRMED READ": "Compare the values above with the strip. If they are right, press Screen this strip again to confirm.",
+    "UNCONFIRMED READ": typo
+      ? "Check the batch against the strip. If it really has no digits, no alert in the list checked matched it, but treat the result with care."
+      : "Compare the values above with the strip. If they are right, press Screen this strip again to confirm.",
     "CANNOT_ASSESS": "Retake the photo closer and in better light, or type the batch and expiry into the boxes.",
     "NOT A MEDICINE STRIP": "Photograph the side of the strip where B.No and EXP are printed.",
   }[label];
