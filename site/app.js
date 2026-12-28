@@ -166,23 +166,32 @@ function findInkBox(img) {
     if (b - g > 45 && r - g > 5 && b > 90) { mask[y * W + x] = 1; rows[y]++; }
   }
   const minRow = Math.max(3, W * 0.02);
-  let best = null, start = -1, gap = 0;
-  for (let y = 0; y <= H; y++) {                            // longest band of inky rows (small gaps allowed)
+  const bands = [];
+  let start = -1, gap = 0;
+  for (let y = 0; y <= H; y++) {                            // bands of inky rows (small gaps allowed)
     if (y < H && rows[y] >= minRow) { if (start < 0) start = y; gap = 0; }
     else if (start >= 0 && (++gap > 6 || y === H)) {
       const end = y - gap;
-      const ink = rows.slice(start, end + 1).reduce((a, b) => a + b, 0);
-      if (!best || ink > best.ink) best = { y0: start, y1: end, ink };
+      bands.push({ y0: start, y1: end, ink: rows.slice(start, end + 1).reduce((a, b) => a + b, 0) });
       start = -1; gap = 0;
     }
   }
+  if (!bands.length) return null;
+  // The stamp is usually 2-3 lines (B.No, MFG, EXP) with wider gaps between them than inside a line.
+  // Start from the inkiest band and take in neighbouring bands that sit within about two line-heights.
+  let bi = bands.reduce((a, b, i) => (b.ink > bands[a].ink ? i : a), 0);
+  let best = { ...bands[bi] }, lo = bi, hi = bi;
+  const lineH = Math.max(6, best.y1 - best.y0);
+  const near = (b, gapPx) => gapPx <= lineH * 2 && b.ink >= bands[bi].ink * 0.2 && (b.y1 - b.y0) >= lineH * 0.4;
+  while (lo > 0 && near(bands[lo - 1], best.y0 - bands[lo - 1].y1)) { lo--; best.y0 = bands[lo].y0; best.ink += bands[lo].ink; }
+  while (hi < bands.length - 1 && near(bands[hi + 1], bands[hi + 1].y0 - best.y1)) { hi++; best.y1 = bands[hi].y1; best.ink += bands[hi].ink; }
   if (!best || best.y1 - best.y0 < 8 || best.ink < 150) return null;
   const cols = new Array(W).fill(0);
   for (let y = best.y0; y <= best.y1; y++) for (let x = 0; x < W; x++) cols[x] += mask[y * W + x];
   const xs = cols.map((v, x) => (v >= 2 ? x : -1)).filter((x) => x >= 0);
   const x0 = xs[0], x1 = xs[xs.length - 1];
   if (x1 - x0 < 40) return null;
-  const pad = (best.y1 - best.y0) * 0.25;
+  const pad = Math.max((best.y1 - best.y0) * 0.25, lo === hi ? 0 : lineH * 0.6);
   const sx = Math.max(0, (x0 - 12) / s), sy = Math.max(0, (best.y0 - pad) / s);
   return { sx, sy, sw: Math.min(img.naturalWidth, (x1 + 12) / s) - sx, sh: Math.min(img.naturalHeight, (best.y1 + pad) / s) - sy };
 }
@@ -204,7 +213,9 @@ async function readStrip(img, onStep) {
   let labelsFound = false;
   const take = (name, text) => {
     if (ANCHOR.test(text.toUpperCase())) labelsFound = true;
-    const b = findBatch(text), e = findExpiry(text);
+    // Stamps are printed in capitals, so a lowercase "l" in a read is the digit 1 misread
+    // (uppercasing it would turn it into the letter L).
+    const b = findBatch(text.replace(/l/g, "1")), e = findExpiry(text);
     const eValid = !!e && yearOk(e[1]);
     trace.push(`${name}: batch=${b ?? "none"}, expiry=${e ? e.join(" ") : "none"}${e && !eValid ? " (year out of range)" : ""}`);
     if (b) batchReads.push({ key: normBatch(b), value: b });
@@ -236,8 +247,13 @@ async function readStrip(img, onStep) {
 
   // 2. read the crop several ways until two reads agree on both batch and expiry
   const to = (px) => Math.min(3, px / crop.sw);
+  const rows = { sx: 0, sy: crop.sy, sw: W, sh: crop.sh };
   const tries = [
     ["crop, ink only", () => canvasFrom(img, { ...crop, scale: to(1400), mode: "ink" }), "6"],
+    // the same lines across the whole photo width: heavy ink that prints near-black at the end
+    // of a line falls outside the colour crop, and a crop edge through a second column confuses the reader
+    ["stamp lines, full width, grey", () => canvasFrom(img, { ...rows, scale: Math.min(3, 1400 / W), mode: "grey" }), "6"],
+    ["stamp lines, full width, colour", () => canvasFrom(img, { ...rows, scale: Math.min(3, 1600 / W) }), "6"],
     ["crop, ink only, larger", () => canvasFrom(img, { ...crop, scale: to(1800), mode: "ink" }), "6"],
     ["crop, ink only, smaller", () => canvasFrom(img, { ...crop, scale: to(1100), mode: "ink" }), "6"],
     ["crop, ink only, largest", () => canvasFrom(img, { ...crop, scale: to(2200), mode: "ink" }), "6"],
